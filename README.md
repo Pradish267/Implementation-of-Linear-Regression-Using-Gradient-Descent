@@ -8,77 +8,144 @@ To write a program to predict the profit of a city using the linear regression m
 2. Anaconda – Python 3.7 Installation / Jupyter notebook
 
 ## Algorithm
-1.Import necessary libraries: 'numpy' for numerical operations, 'pandas' for data manipulation, and 'StandardScale'r from sklearn for feature scaling.
-2.Create a function linear_regression that takes input features x1, target variable y, a learning rate, and the number of iterations.
-3.Add a column of ones to x1 to account for the intercept term in the linear regression model.
-4.Initialize the parameter vector theta to zeros.
-5.Use gradient descent to update theta iteratively based on the predictions and errors.
-6.Read the dataset '50_Startups.csv' into a pandas DataFrame. The 'header=None' argument indicates that the CSV file does not have a header row.
-7.Extract features 'x' (all columns except the last two) and target variable 'y' (the last column).
-8.Convert 'x' to a float type.
-9.Scale the features 'x1' and target variable 'y' using 'StandardScaler'. This standardizes the data to have a mean of 0 and a standard deviation of 1.
-10.Call the 'linear_regression' function with the scaled features and target variable to obtain the optimized parameters 'theta'.
-11.Create a new data point (e.g., [165349.2, 136897.8, 471784.1]) and reshape it for scaling.
-12.Scale the new data point using the same scaler.
-13.Use the learned parameters 'theta' to make a prediction for the new scaled data point.
-14.Reshape the prediction and inverse transform it to get the predicted value in the original scale. 
+1.Load and preprocess the dataset by importing the required libraries, reading the CSV file, applying one-hot encoding to the categorical State column, and standardizing the input features and target values.
+
+2.Prepare the data for training by separating the independent features (X) and target variable (y), then adding a bias (intercept) column to the feature matrix.
+
+3.Train the Linear Regression model using Batch Gradient Descent by initializing the parameters, repeatedly updating them to minimize the Mean Squared Error (MSE) cost function, and plotting the cost convergence graph.
+
+4.Predict the profit for a new startup by preprocessing the new input in the same way as the training data, applying the learned parameters to make a prediction, and converting the predicted value back to the original scale.
+
 
 ## Program:
 ```
 /*
 Program to implement the linear regression using gradient descent.
 Developed by: Pradish Priyan S P
-RegisterNumber:  212225230210
+RegisterNumber: 212225230210
+*/
+```
+
+```
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
-def linear_regression(x1, y, learning_rate=0.01, num_iters=100):
-    x = np.c_[np.ones(len(x1)), x1]
-    theta = np.zeros(x.shape[1]).reshape(-1,1)
+# Load dataset
+data = pd.read_csv("exp_3_50_Startups.csv")
+
+# Display first few rows
+print("First 5 rows of the dataset:")
+display(data.head())
+# One-hot encode the 'State' column
+data_encoded = pd.get_dummies(data, columns=['State'], drop_first=True)
+
+# Display the encoded dataset
+print("Encoded dataset:")
+display(data_encoded.head())
+# Independent features (all columns except Profit)
+X_raw = data_encoded.drop('Profit', axis=1).values
+
+# Target variable (Profit)
+y_raw = data_encoded['Profit'].values.reshape(-1, 1)
+
+print("Shape of features:", X_raw.shape)
+print("Shape of target:", y_raw.shape)
+X_scaler = StandardScaler()
+y_scaler = StandardScaler()
+
+X = X_scaler.fit_transform(X_raw)
+y = y_scaler.fit_transform(y_raw)
+# Add a column of ones to X for bias term
+m = X.shape[0]
+X = np.hstack((np.ones((m, 1)), X))
+print("Shape of X after adding bias term:", X.shape)
+def compute_cost(X, y, theta):
+    """
+    Compute Mean Squared Error cost.
+    """
+    m = len(y)
+    preds = X.dot(theta)
+    cost = (1 / (2 * m)) * np.sum((preds - y) ** 2)
+    return cost
+def gradient_descent(X, y, learning_rate=0.01, num_iters=2000, tol=1e-8, verbose=False):
+    """
+    Batch Gradient Descent for Linear Regression.
+    """
+    m, n = X.shape
+    theta = np.zeros((n, 1))
+    J_history = []
+
+    prev_cost = compute_cost(X, y, theta)
+
     for i in range(num_iters):
-        predictions = (x).dot(theta).reshape(-1,1)
-        errors = (predictions - y).reshape(-1,1)
-        theta -= learning_rate * (1 / len(x1)) * x.T.dot(errors)
-    return theta
-data = pd.read_csv('50_Startups.csv',header=None)
-print("Name: Jasim ahamed A\nReg.no: 212225040143")
-print(data.head())
-x = (data.iloc[1:, :-2].values)
-print(x)
-x1=x.astype(float)
-scaler = StandardScaler()
-y = (data.iloc[1:,-1].values).reshape(-1,1)
-print(y)
-x1_scaled = scaler.fit_transform(x)
-y1_scaled = scaler.fit_transform(y)
-print(x1_scaled)
-print(y1_scaled)
-theta = linear_regression(x1_scaled, y1_scaled)
-new_data = np.array([165349.2,136897.8,471784.1]).reshape(-1,1)
-new_scaled = scaler.fit_transform(new_data)
-prediction =np.dot(np.append(1, new_scaled), theta)
-prediction=prediction.reshape(-1,1)
-pre=scaler.inverse_transform(prediction)
-print(f"Predicted value: {pre}")
-*/
+        preds = X.dot(theta)
+        errors = preds - y
+        grad = (1 / m) * (X.T.dot(errors))
+        theta -= learning_rate * grad
+
+        cost = compute_cost(X, y, theta)
+        J_history.append(cost)
+
+        if abs(prev_cost - cost) < tol:
+            if verbose:
+                print(f"Converged at iteration {i}")
+            break
+        prev_cost = cost
+
+        if verbose and (i % 500 == 0 or i < 5):
+            print(f"Iteration {i:4d}, Cost: {cost:.6f}")
+
+    return theta, J_history
+alpha = 0.01
+theta, J_hist = gradient_descent(X, y, learning_rate=alpha, num_iters=5000, tol=1e-9, verbose=True)
+
+print("\nLearned Parameters (Theta):")
+print(theta.flatten())
+plt.figure(figsize=(7,4))
+plt.plot(J_hist)
+plt.xlabel('Iterations')
+plt.ylabel('Cost (MSE/2)')
+plt.title('Cost Function Convergence')
+plt.grid(True)
+plt.show()
+# Create new sample (same feature names as original)
+new_sample = pd.DataFrame([{
+    'R&D Spend': 165349.2,
+    'Administration': 136897.8,
+    'Marketing Spend': 471784.1,
+    'State': 'New York'
+}])
+
+# Apply one-hot encoding
+new_encoded = pd.get_dummies(new_sample, columns=['State'], drop_first=True)
+
+# Align columns with training data (add missing ones as 0)
+new_encoded = new_encoded.reindex(columns=data_encoded.drop('Profit', axis=1).columns, fill_value=0)
+
+# Scale new data
+new_scaled = X_scaler.transform(new_encoded)
+
+# Add bias
+new_design = np.hstack((np.ones((new_scaled.shape[0], 1)), new_scaled))
+
+# Predict (scaled)
+scaled_pred = new_design.dot(theta)
+
+# Inverse transform to original units
+pred_original = y_scaler.inverse_transform(scaled_pred)
+
+print(f"\nPredicted Profit for the new startup: ₹{pred_original[0][0]:,.2f}")
 ```
 
 ## Output:
 
-<img width="1067" height="515" alt="Screenshot 2026-11-04 143417" src="https://github.com/user-attachments/assets/66a63490-0333-42c5-8714-8d713d72b109" />
 
-<img width="772" height="517" alt="Screenshot 2026-11-04 143425" src="https://github.com/user-attachments/assets/a7e3c4c0-7b1c-4844-bf5f-9fd7c9e5c7f7" />
+<img width="1301" height="517" alt="image" src="https://github.com/user-attachments/assets/8101969e-a4d0-496c-9abd-0897233fa282" />
 
-<img width="507" height="507" alt="Screenshot 2026-11-04 143448" src="https://github.com/user-attachments/assets/7e5d4e57-514b-4006-997e-732a86edb8ef" />
+<img width="1715" height="326" alt="image" src="https://github.com/user-attachments/assets/b530c092-3ba6-45f6-aeb0-f1824a83b313" />
 
-<img width="778" height="642" alt="Screenshot 2026-11-04 143456" src="https://github.com/user-attachments/assets/ef390a85-baf1-4730-80d3-34b22a3c98d7" />
-
-<img width="688" height="547" alt="Screenshot 2026-11-04 143504" src="https://github.com/user-attachments/assets/0a69f3a1-3b35-45e2-8390-0ec4ce8f7117" />
-
-<img width="591" height="507" alt="Screenshot 2026-11-04 143509" src="https://github.com/user-attachments/assets/d9ae0477-4f01-4109-83ab-a2c72ac6e461" />
-
-
-
+<img width="1717" height="651" alt="image" src="https://github.com/user-attachments/assets/74e0388c-ce9b-4443-a259-9339d6ba8c7f" />
 
 
 
